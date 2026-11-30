@@ -269,7 +269,7 @@ body.landing-page[data-design-variant="reading"] .offer .lead-box {
 }
 body.landing-page[data-design-variant="reading"] .offer .lead-box .button { padding: 18px 24px; text-wrap: balance; }
 body.landing-page[data-design-variant="reading"] .offer .signup-form .button:disabled {
- background: #e4e2de;
- border-color: #e4e2de;
- color: #444651;
+ background: color-mix(in srgb, var(--cta-background, var(--color-accent)) 80%, #737373);
+ border-color: var(--cta-border, transparent);
+ color: var(--cta-text, var(--color-text-inverse));
 }

@@ -2,6 +2,8 @@
 import { normalizeSignupDetails, type SignupDetails } from "./signup-details.ts";
 
 const MAX_BODY_BYTES = 8 * 1024;
+const SIGNUP_DEADLINE_MS = 25_000;
+const UPSTREAM_TIMEOUT_MS = 10_000;
 const RESPONDER_API = "https://graph.responder.live/v2";
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
@@ -60,7 +62,7 @@ function validateBody(value: unknown): SignupBody | undefined {
 	return details && { ...details, funnel: body.funnel, turnstileToken: body.turnstileToken };
 }
 
-async function verifyTurnstile(body: SignupBody, request: Request, expectedHost: string, secret: string, fetcher: typeof fetch): Promise<boolean> {
+async function verifyTurnstile(body: SignupBody, request: Request, expectedHost: string, secret: string, fetcher: typeof fetch, signal: AbortSignal): Promise<boolean> {
 	const params = new URLSearchParams({ secret, response: body.turnstileToken });
 	const ip = request.headers.get("CF-Connecting-IP");
 	if (ip) params.set("remoteip", ip);
@@ -69,7 +71,7 @@ async function verifyTurnstile(body: SignupBody, request: Request, expectedHost:
 		method: "POST",
 		headers: { "Content-Type": "application/x-www-form-urlencoded" },
 		body: params,
-		signal: AbortSignal.timeout(10_000),
+		signal,
 	});
 	if (!response.ok) return false;
 	const result = await response.json() as { success?: boolean; hostname?: string; action?: string };
@@ -77,6 +79,8 @@ async function verifyTurnstile(body: SignupBody, request: Request, expectedHost:
 }
 
 export async function handleSignup(request: Request, env: Cloudflare.Env, fetcher: typeof fetch = fetch): Promise<Response> {
+	const deadline = AbortSignal.timeout(SIGNUP_DEADLINE_MS);
+	const upstreamSignal = () => AbortSignal.any([deadline, AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)]);
 	const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
 	try {
 		const rate = await env.SIGNUP_RATE_LIMITER.limit({ key: ip });
@@ -116,7 +120,7 @@ export async function handleSignup(request: Request, env: Cloudflare.Env, fetche
 	}
 
 	try {
-		if (!env.TURNSTILE_SECRET || !await verifyTurnstile(body, request, requestUrl.hostname, env.TURNSTILE_SECRET, fetcher)) {
+		if (!env.TURNSTILE_SECRET || !await verifyTurnstile(body, request, requestUrl.hostname, env.TURNSTILE_SECRET, fetcher, upstreamSignal())) {
 			return json({ ok: false, error: "verification_failed" }, 400);
 		}
 	} catch (error) {
@@ -124,7 +128,7 @@ export async function handleSignup(request: Request, env: Cloudflare.Env, fetche
 		return json({ ok: false, error: "verification_failed" }, 400);
 	}
 
-	// Once verified, a Responder failure must not stop the purchase.
+	// Preserve the checkout decision for clients that read the response.
 	const upstreamError = () => json({ ok: false, error: "upstream_error", checkoutAllowed: true }, 502);
 	try {
 		const clientId = Number(env.RESPONDER_CLIENT_ID);
@@ -144,7 +148,7 @@ export async function handleSignup(request: Request, env: Cloudflare.Env, fetche
 					client_secret: env.RESPONDER_CLIENT_SECRET,
 					user_token: env.RESPONDER_USER_TOKEN,
 				}),
-				signal: AbortSignal.timeout(10_000),
+				signal: upstreamSignal(),
 			});
 			if (!response.ok) {
 				console.error("Responder authentication failed", response.status);
@@ -164,7 +168,7 @@ export async function handleSignup(request: Request, env: Cloudflare.Env, fetche
 			method: "POST",
 			headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
 			body: JSON.stringify({ email: body.email, name: body.name, phone: body.phone, list_ids: [listId], override: false }),
-			signal: AbortSignal.timeout(10_000),
+			signal: upstreamSignal(),
 		});
 		let createResponse = await createSubscriber(accessToken);
 		if (createResponse.status === 401) {

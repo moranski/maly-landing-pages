@@ -129,7 +129,6 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 	const messages: Record<string, string> = {
 		invalid_input: "נא לבדוק את השם, מספר הטלפון, כתובת האימייל וההסכמה לקבלת הצעות.",
 		verification_failed: "בדיקת האבטחה נכשלה. נא לנסות שוב.",
-		rate_limited: "נשלחו יותר מדי בקשות. נא להמתין מעט ולנסות שוב.",
 	};
 
 	function connectSignupForm(form: HTMLFormElement) {
@@ -150,21 +149,25 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 		let busy = false;
 		let turnstileLoadFailed = false;
 
-		const syncButton = () => { submit.disabled = busy || !consent.checked; };
+		const getDetails = () => normalizeSignupDetails({ name: name.value, phone: phone.value, email: email.value });
+		const validatePhone = () => {
+			phone.setCustomValidity(!phone.value || normalizeIsraeliPhone(phone.value) ? "" : "נא להזין מספר טלפון ישראלי תקין.");
+		};
+		const syncButton = () => {
+			validatePhone();
+			submit.disabled = busy || !form.matches(":valid") || !getDetails();
+		};
 		const reset = () => {
 			waitingForTurnstile = false;
 			busy = false;
 			syncButton();
 			signupWindow.turnstile?.reset(widget);
 		};
-		const validatePhone = () => {
-			phone.setCustomValidity(!phone.value || normalizeIsraeliPhone(phone.value) ? "" : "נא להזין מספר טלפון ישראלי תקין.");
-		};
-		consent.addEventListener("change", syncButton);
-		phone.addEventListener("input", validatePhone);
+		form.addEventListener("input", syncButton);
+		form.addEventListener("change", syncButton);
 		phone.addEventListener("blur", () => {
 			phone.value = normalizeIsraeliPhone(phone.value) ?? phone.value;
-			validatePhone();
+			syncButton();
 		});
 		window.addEventListener("pageshow", event => {
 			if (event.persisted && busy) {
@@ -181,10 +184,10 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 			reset();
 		};
 
-		signupWindow.onSignupTurnstileSuccess = async (turnstileToken) => {
+		signupWindow.onSignupTurnstileSuccess = (turnstileToken) => {
 			if (!waitingForTurnstile) return;
 			waitingForTurnstile = false;
-			const details = normalizeSignupDetails({ name: name.value, phone: phone.value, email: email.value });
+			const details = getDetails();
 			const destination = details && readingCheckoutUrl(checkoutUrl, details);
 			if (!consent.checked || !details || !destination || !form.reportValidity()) {
 				status.textContent = messages.invalid_input;
@@ -192,25 +195,15 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 				return;
 			}
 
-			status.textContent = "שולחים את הפרטים…";
-			try {
-				const response = await fetch(form.action, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ ...details, funnel, consent: true, website: website.value, turnstileToken }),
-				});
-				const result = await response.json() as { checkoutAllowed?: boolean; error?: string };
-				if (result.checkoutAllowed === true) {
-					status.textContent = "מעבירים לעמוד התשלום…";
-					reportReadingMetaEvent("CheckoutClick");
-					window.location.assign(destination);
-					return;
-				}
-				status.textContent = messages[result.error ?? ""] ?? "לא הצלחנו לשלוח את הטופס. נא לנסות שוב.";
-			} catch {
-				status.textContent = "לא הצלחנו לשלוח את הטופס. נא לבדוק את החיבור ולנסות שוב.";
-			}
-			reset();
+			status.textContent = "מעבירים לעמוד התשלום…";
+			void fetch(form.action, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ ...details, funnel, consent: true, website: website.value, turnstileToken }),
+				keepalive: true,
+			}).catch(() => {});
+			reportReadingMetaEvent("CheckoutClick");
+			window.location.assign(destination);
 		};
 
 		form.addEventListener("submit", event => {
@@ -218,7 +211,7 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 			if (busy || !consent.checked) return;
 			validatePhone();
 			if (!form.reportValidity()) return;
-			if (!normalizeSignupDetails({ name: name.value, phone: phone.value, email: email.value })) {
+			if (!getDetails()) {
 				status.textContent = messages.invalid_input;
 				return;
 			}

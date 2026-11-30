@@ -66,7 +66,7 @@ test('invalid details, missing consent, and unknown or shared list mappings neve
   assert.equal(fetcher.mock.callCount(), 0);
 });
 
-test('Turnstile verifies the specific funnel before checkout or Responder calls', async t => {
+test('Turnstile verifies the specific funnel before any Responder call', async t => {
   const fetcher = mockProviders(t, { action: 'signup_test-funnel' });
   const result = await handleSignup(request(), env, fetcher);
   assert.equal(result.status, 400);
@@ -74,7 +74,7 @@ test('Turnstile verifies the specific funnel before checkout or Responder calls'
   assert.equal(fetcher.mock.callCount(), 1);
 });
 
-test('verified submissions can proceed to checkout on duplicates, upstream errors, and timeouts', async t => {
+test('verified submissions retain the checkout response on duplicates, upstream errors, and timeouts', async t => {
   t.mock.method(console, 'error', () => {});
   const cases = [
     [() => Response.json({ duplicate: true }), 409, 'duplicate'],
@@ -87,6 +87,28 @@ test('verified submissions can proceed to checkout on duplicates, upstream error
     assert.equal(result.status, status);
     assert.deepEqual(await result.json(), { ok: false, error, checkoutAllowed: true });
   }
+});
+
+test('the signup deadline also aborts a Responder authentication retry', async t => {
+  const deadline = new AbortController();
+  const attempt = new AbortController();
+  t.mock.method(AbortSignal, 'timeout', duration => duration === 25_000 ? deadline.signal : attempt.signal);
+  t.mock.method(console, 'error', () => {});
+  const fetcher = mockProviders(t, {
+    subscriber: () => {
+      deadline.abort(new DOMException('Timed out', 'TimeoutError'));
+      return new Response(null, { status: 401 });
+    },
+  });
+  const verifySignal = t.mock.fn((url, options) => {
+    options.signal.throwIfAborted();
+    return fetcher(url, options);
+  });
+  const result = await handleSignup(request(), env, verifySignal);
+  assert.equal(verifySignal.mock.callCount(), 4);
+  assert.equal(fetcher.mock.callCount(), 3);
+  assert.equal(result.status, 502);
+  assert.deepEqual(await result.json(), { ok: false, error: 'upstream_error', checkoutAllowed: true });
 });
 
 test('only the reading course Cardcom URL receives normalized contact details and attribution', () => {
