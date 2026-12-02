@@ -27,18 +27,14 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 		<label for="signup-email">כתובת אימייל</label>
 		<input id="signup-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" dir="ltr" required disabled={preview} />
 
-		<label class="signup-form__consent">
-			<input name="consent" type="checkbox" required checked disabled={preview} />
-			<span>אני מסכים/ה שיצרו איתי קשר עם הצעות</span>
-		</label>
-
 		{enabled && <div class="signup-form__trap" aria-hidden="true">
 			<label for="signup-website">אתר</label>
 			<input id="signup-website" name="website" type="text" tabindex="-1" autocomplete="off" />
 		</div>}
 
 		{enabled && <div id="signup-turnstile" class="cf-turnstile" data-sitekey={siteKey} data-action="signup_reading" data-language="he" data-size="compact" data-execution="execute" data-appearance="interaction-only" data-callback="onSignupTurnstileSuccess" data-error-callback="onSignupTurnstileError" data-timeout-callback="onSignupTurnstileError" data-retry="never" data-refresh-timeout="manual" data-response-field="false"></div>}
-		<button class="button button--primary" data-cta-style={ctaStyle} type="submit" disabled>{submitLabel}</button>
+		<small id="signup-consent-note" class="signup-form__consent">בלחיצה על הכפתור להמשך לתשלום אני מסכים/ה לקבל פניות והצעות בנוגע לתוכנית.</small>
+		<button class="button button--primary" data-cta-style={ctaStyle} type="submit" aria-describedby="signup-consent-note" disabled>{submitLabel}</button>
 		<p class="signup-form__status" data-signup-status role="status" aria-live="polite"></p>
 	</form>
 ) : (
@@ -54,7 +50,7 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 		text-align: start;
 	}
 
-	.signup-form > label:not(.signup-form__consent) {
+	.signup-form > label {
 		font-size: 0.875rem;
 		font-weight: 600;
 	}
@@ -72,20 +68,8 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 	}
 
 	.signup-form__consent {
-		display: grid;
-		grid-template-columns: auto 1fr;
-		gap: var(--space-2);
-		align-items: start;
-		margin-block: var(--space-2);
 		font-size: 0.8125rem;
 		line-height: 1.5;
-	}
-
-	.signup-form__consent input {
-		width: 1.125rem;
-		height: 1.125rem;
-		margin: 0.1rem 0 0;
-		accent-color: var(--color-accent);
 	}
 
 	.signup-form :focus-visible {
@@ -127,7 +111,7 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 	}
 
 	const messages: Record<string, string> = {
-		invalid_input: "נא לבדוק את השם, מספר הטלפון, כתובת האימייל וההסכמה לקבלת הצעות.",
+		invalid_input: "נא לבדוק את השם, מספר הטלפון וכתובת האימייל.",
 		verification_failed: "בדיקת האבטחה נכשלה. נא לנסות שוב.",
 	};
 
@@ -135,13 +119,12 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 		const name = form.querySelector<HTMLInputElement>('input[name="name"]');
 		const phone = form.querySelector<HTMLInputElement>('input[name="phone"]');
 		const email = form.querySelector<HTMLInputElement>('input[name="email"]');
-		const consent = form.querySelector<HTMLInputElement>('input[name="consent"]');
 		const website = form.querySelector<HTMLInputElement>('input[name="website"]');
 		const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
 		const status = form.querySelector<HTMLElement>("[data-signup-status]");
 		const funnel = form.dataset.signupForm;
 		const checkoutUrl = form.dataset.checkoutUrl;
-		if (!name || !phone || !email || !consent || !website || !submit || !status || !funnel || !checkoutUrl) return;
+		if (!name || !phone || !email || !website || !submit || !status || !funnel || !checkoutUrl) return;
 
 		const signupWindow = window as SignupWindow;
 		const widget = "#signup-turnstile";
@@ -189,7 +172,7 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 			waitingForTurnstile = false;
 			const details = getDetails();
 			const destination = details && readingCheckoutUrl(checkoutUrl, details);
-			if (!consent.checked || !details || !destination || !form.reportValidity()) {
+			if (!details || !destination || !form.reportValidity()) {
 				status.textContent = messages.invalid_input;
 				reset();
 				return;
@@ -208,7 +191,7 @@ const enabled = Boolean(!preview && siteKey && checkoutUrl);
 
 		form.addEventListener("submit", event => {
 			event.preventDefault();
-			if (busy || !consent.checked) return;
+			if (busy) return;
 			validatePhone();
 			if (!form.reportValidity()) return;
 			if (!getDetails()) {
