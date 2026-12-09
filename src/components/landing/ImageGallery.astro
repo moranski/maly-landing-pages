@@ -18,10 +18,16 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 		items.map((item) => (
 			<figure>
 				{item.kind === "video" ? (
-					<video controls playsinline preload="none" poster={item.poster.src} width={item.poster.width ?? 576} height={item.poster.height ?? 1024} aria-label={item.caption ?? item.poster.alt}>
-						<source src={item.src} type="video/mp4" />
-						<a href={item.src}>לפתיחת הסרטון</a>
-					</video>
+					<div class="gallery-video">
+						<button class="gallery-video__cover" type="button" aria-label={`ניגון הסרטון — ${item.caption ?? item.poster.alt}`}>
+							<img src={item.poster.src} alt="" width={item.poster.width ?? 576} height={item.poster.height ?? 1024} loading="lazy" decoding="async" />
+							<span class="gallery-video__play" aria-hidden="true">▶</span>
+						</button>
+						<video hidden playsinline preload="none" poster={item.poster.src} width={item.poster.width ?? 576} height={item.poster.height ?? 1024} aria-label={item.caption ?? item.poster.alt}>
+							<source src={item.src} type="video/mp4" />
+							<a href={item.src}>לפתיחת הסרטון</a>
+						</video>
+					</div>
 				) : (
 					<img {...responsiveMediaImage(item.image.src, widths(item.image), "auto, (min-width: 1504px) 651px, (min-width: 1024px) calc((100vw - 202px) / 2), (min-width: 512px) 416px, calc(100vw - 96px)", !import.meta.env.DEV, item.image.width)} alt={item.image.alt} width={preserveAspect ? item.image.width ?? 1599 : 1599} height={preserveAspect ? item.image.height ?? 899 : 899} loading="lazy" decoding="async" />
 				)}
@@ -32,16 +38,29 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 </div>
 
 <script>
-	const galleryPlayer = ".image-gallery video";
+	document.addEventListener("click", ({ target }) => {
+		if (!(target instanceof Element)) return;
+		const cover = target.closest<HTMLButtonElement>("button.gallery-video__cover");
+		const player = cover?.nextElementSibling;
+		if (!cover || cover.hidden || !(player instanceof HTMLVideoElement)) return;
 
-	// Media play events do not bubble. Capture them across every gallery.
-	document.addEventListener("play", ({ target }) => {
-		if (!(target instanceof HTMLVideoElement) || !target.matches(galleryPlayer) || target.paused) return;
-
-		for (const player of document.querySelectorAll<HTMLVideoElement>(galleryPlayer)) {
-			if (player !== target && !player.paused) player.pause();
+		for (const openPlayer of document.querySelectorAll<HTMLVideoElement>(".gallery-video video:not([hidden])")) {
+			openPlayer.pause();
+			openPlayer.currentTime = 0;
+			openPlayer.controls = false;
+			openPlayer.hidden = true;
+			const openCover = openPlayer.previousElementSibling;
+			if (openCover instanceof HTMLButtonElement) openCover.hidden = false;
 		}
-	}, { capture: true });
+
+		cover.hidden = true;
+		player.hidden = false;
+		player.controls = true;
+		void player.play().catch(() => {
+			// Leave the controls available if playback has to be retried.
+		});
+		player.focus({ preventScroll: true });
+	});
 </script>
 
 <style>
@@ -72,15 +91,56 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 	.image-gallery--natural img { display: block; width: auto; max-width: 100%; aspect-ratio: auto; height: auto; object-fit: contain; margin-inline: auto; }
 	.image-gallery--single.image-gallery--natural figure { width: fit-content; max-width: 100%; justify-self: center; }
 
-	.image-gallery video {
-		display: block;
+	.gallery-video {
 		width: min(100%, 22rem);
-		height: auto;
 		margin-inline: auto;
+	}
+
+	.gallery-video__cover,
+	.gallery-video video {
+		display: block;
+		width: 100%;
 		border-radius: 10px;
 		background: #000;
+	}
+
+	.gallery-video__cover {
+		position: relative;
+		padding: 0;
+		border: 0;
+		cursor: pointer;
+	}
+
+	.gallery-video .gallery-video__cover img {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: auto;
 		object-fit: contain;
 	}
+
+	.gallery-video__play {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		width: 3.25rem;
+		height: 3.25rem;
+		margin: auto;
+		border: 2px solid white;
+		border-radius: 50%;
+		background: rgb(0 0 0 / 75%);
+		color: white;
+		font-size: 1.25rem;
+	}
+
+	.gallery-video video {
+		height: auto;
+		object-fit: contain;
+	}
+
+	.gallery-video :is(.gallery-video__cover, video)[hidden] { display: none; }
+	.gallery-video :is(.gallery-video__cover, video):focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
 
 	.image-gallery figcaption {
 		margin-block-start: var(--space-3);
