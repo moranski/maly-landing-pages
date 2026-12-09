@@ -23,7 +23,7 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 							<img src={item.poster.src} alt="" width={item.poster.width ?? 576} height={item.poster.height ?? 1024} loading="lazy" decoding="async" />
 							<span class="gallery-video__play" aria-hidden="true">▶</span>
 						</button>
-						<video hidden playsinline preload="none" poster={item.poster.src} width={item.poster.width ?? 576} height={item.poster.height ?? 1024} aria-label={item.caption ?? item.poster.alt}>
+						<video hidden playsinline preload="none" width={item.poster.width ?? 576} height={item.poster.height ?? 1024} aria-label={item.caption ?? item.poster.alt}>
 							<source src={item.src} type="video/mp4" />
 							<a href={item.src}>לפתיחת הסרטון</a>
 						</video>
@@ -98,11 +98,12 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 
 	.gallery-video__cover,
 	.gallery-video video {
-		display: block;
 		width: 100%;
 		border-radius: 10px;
 		background: #000;
 	}
+
+	.gallery-video :is(.gallery-video__cover, video):not([hidden]) { display: block; }
 
 	.gallery-video__cover {
 		position: relative;
@@ -139,7 +140,6 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 		object-fit: contain;
 	}
 
-	.gallery-video :is(.gallery-video__cover, video)[hidden] { display: none; }
 	.gallery-video :is(.gallery-video__cover, video):focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
 
 	.image-gallery figcaption {
