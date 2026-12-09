@@ -1,7 +1,6 @@
 // Co-authored-by: Codex <codex@openai.com>
 // @ts-check
 import { defineConfig } from "astro/config";
-import mdx from "@astrojs/mdx";
 import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
 import emdash from "emdash/astro";
@@ -13,7 +12,6 @@ export default defineConfig({
 	site: process.env.SITE_URL ?? "https://land.maly.school",
 	output: "server",
 	integrations: [
-		mdx(),
 		react(),
 		emdash({
 			database: d1({ binding: "DB" }),
