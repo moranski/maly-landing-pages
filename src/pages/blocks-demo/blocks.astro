@@ -75,9 +75,9 @@ const faq = [
 			</Section>
 			<Section title="גלריית תמונות" kicker="כך זה נראה" surface="blue">
 				<p>גלריה לדוגמה עם איורים מקומיים.</p>
-				<ImageGallery images={[
-					{ src: "/images/blocks-demo/lesson.svg", alt: "כרטיסיות לימוד מאוירות", caption: "לומדים עם כרטיסיות" },
-					{ src: "/images/blocks-demo/practice.svg", alt: "דף תרגול מאויר", caption: "מתרגלים צעד אחר צעד" },
+				<ImageGallery items={[
+					{ kind: "image", image: { src: "/images/blocks-demo/lesson.svg", alt: "כרטיסיות לימוד מאוירות" }, caption: "לומדים עם כרטיסיות" },
+					{ kind: "image", image: { src: "/images/blocks-demo/practice.svg", alt: "דף תרגול מאויר" }, caption: "מתרגלים צעד אחר צעד" },
 				]} />
 			</Section>
 			<div id="testimonials" class="testimonial-sample">

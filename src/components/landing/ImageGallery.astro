@@ -1,34 +1,48 @@
 ---
 // Co-authored-by: Codex <codex@openai.com>
 import { responsiveMediaImage } from "../../lib/landing/media-images";
-interface ImageItem {
-	src: string;
-	alt: string;
-	caption?: string;
-	width?: number;
-	height?: number;
-}
+import type { GalleryItem, Image } from "../../lib/landing/normalize";
 
 interface Props {
-	images: ImageItem[];
+	items: GalleryItem[];
 	preserveAspect?: boolean;
 }
 
-const { images, preserveAspect = false } = Astro.props;
+const { items, preserveAspect = false } = Astro.props;
 // Keep the existing 416px fallback when CMS source dimensions are unknown.
-const widths = (image: ImageItem) => image.width ? [224, 320, 416, 480, 560, 640, 832, 1120, 1344] : [224, 320, 416, 640, 832];
+const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 832, 1120, 1344] : [224, 320, 416, 640, 832];
 ---
 
-<div class:list={["image-gallery", images.length === 1 && "image-gallery--single", preserveAspect && "image-gallery--natural"]}>
+<div class:list={["image-gallery", items.length === 1 && "image-gallery--single", preserveAspect && "image-gallery--natural"]}>
 	{
-		images.map((image) => (
+		items.map((item) => (
 			<figure>
-				<img {...responsiveMediaImage(image.src, widths(image), "auto, (min-width: 1504px) 651px, (min-width: 1024px) calc((100vw - 202px) / 2), (min-width: 512px) 416px, calc(100vw - 96px)", !import.meta.env.DEV, image.width)} alt={image.alt} width={preserveAspect ? image.width ?? 1599 : 1599} height={preserveAspect ? image.height ?? 899 : 899} loading="lazy" decoding="async" />
-				{image.caption && <figcaption>{image.caption}</figcaption>}
+				{item.kind === "video" ? (
+					<video controls playsinline preload="none" poster={item.poster.src} width={item.poster.width ?? 576} height={item.poster.height ?? 1024} aria-label={item.caption ?? item.poster.alt}>
+						<source src={item.src} type="video/mp4" />
+						<a href={item.src}>לפתיחת הסרטון</a>
+					</video>
+				) : (
+					<img {...responsiveMediaImage(item.image.src, widths(item.image), "auto, (min-width: 1504px) 651px, (min-width: 1024px) calc((100vw - 202px) / 2), (min-width: 512px) 416px, calc(100vw - 96px)", !import.meta.env.DEV, item.image.width)} alt={item.image.alt} width={preserveAspect ? item.image.width ?? 1599 : 1599} height={preserveAspect ? item.image.height ?? 899 : 899} loading="lazy" decoding="async" />
+				)}
+				{item.caption && <figcaption>{item.caption}</figcaption>}
 			</figure>
 		))
 	}
 </div>
+
+<script>
+	const galleryPlayer = ".image-gallery video";
+
+	// Media play events do not bubble. Capture them across every gallery.
+	document.addEventListener("play", ({ target }) => {
+		if (!(target instanceof HTMLVideoElement) || !target.matches(galleryPlayer) || target.paused) return;
+
+		for (const player of document.querySelectorAll<HTMLVideoElement>(galleryPlayer)) {
+			if (player !== target && !player.paused) player.pause();
+		}
+	}, { capture: true });
+</script>
 
 <style>
 	@layer landing-components {
@@ -57,6 +71,16 @@ const widths = (image: ImageItem) => image.width ? [224, 320, 416, 480, 560, 640
 	}
 	.image-gallery--natural img { display: block; width: auto; max-width: 100%; aspect-ratio: auto; height: auto; object-fit: contain; margin-inline: auto; }
 	.image-gallery--single.image-gallery--natural figure { width: fit-content; max-width: 100%; justify-self: center; }
+
+	.image-gallery video {
+		display: block;
+		width: min(100%, 22rem);
+		height: auto;
+		margin-inline: auto;
+		border-radius: 10px;
+		background: #000;
+		object-fit: contain;
+	}
 
 	.image-gallery figcaption {
 		margin-block-start: var(--space-3);

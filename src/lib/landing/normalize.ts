@@ -8,6 +8,9 @@ export type DesignVariant = "reading" | "adult";
 export type SectionMediaLayout = "stacked" | "image-right" | "image-left";
 export interface Cta { label: string; href: string; style?: CtaStyle }
 export interface Image { src: string; alt: string; caption?: string; width?: number; height?: number }
+export interface ImageItem { kind: "image"; image: Image; caption?: string }
+export interface VideoItem { kind: "video"; src: string; poster: Image; caption?: string }
+export type GalleryItem = ImageItem | VideoItem;
 export type HeroFactIcon = "calendar" | "notebook" | "stopwatch";
 export interface HeroFact { icon: HeroFactIcon; value: string; label: string }
 export interface Hero {
@@ -20,7 +23,7 @@ export interface ContentSection {
 	listStyle: ListStyle; body: RichText;
 	mediaLayout: SectionMediaLayout;
 	cards: { title: string; body: string }[]; orderedCards: boolean;
-	profile?: Image; gallery: Image[]; faq: { question: string; answer: string }[];
+	profile?: Image; gallery: GalleryItem[]; faq: { question: string; answer: string }[];
 }
 export interface Testimonials {
 	kind: "testimonials"; title: string;
@@ -57,6 +60,15 @@ export function destination(value: unknown, httpsOnly = false): string | undefin
 	if (!href || /[\u0000-\u0020\u007f]/u.test(href)) return undefined;
 	if (!httpsOnly && (href.startsWith("#") && href.length > 1 || href.startsWith("/") && !href.startsWith("//") && !href.includes("\\"))) return href;
 	try { return new URL(href).protocol === "https:" ? href : undefined; } catch { return undefined; }
+}
+
+function galleryVideoSource(value: unknown): string | undefined {
+	const src = destination(value);
+	if (!src) return;
+	if (/^\/_emdash\/api\/media\/file\/[A-Za-z0-9._-]+\.mp4$/i.test(src)) return src;
+	if (!src.startsWith("https://")) return;
+	const url = new URL(src);
+	if (!url.username && !url.password && /\.mp4$/i.test(url.pathname)) return src;
 }
 
 /** Resolve a display image from CMS media without passing internal media fields. */
@@ -116,8 +128,8 @@ export function normalizeLandingPage(input: unknown): { page?: LandingPage; diag
 			if (mandatory && !result.length) report(path, "required");
 			return result;
 		};
-		const richBody = (mandatory = false): RichText => {
-			const body = normalizeRichText(b.body, (path, code) => report(`body${path}`, code), destination);
+		const richBody = (mandatory = false, value = b.body): RichText => {
+			const body = normalizeRichText(value, (path, code) => report(`body${path}`, code), destination);
 			if (mandatory && !body.length) report("body", "required");
 			return body;
 		};
@@ -163,10 +175,35 @@ export function normalizeLandingPage(input: unknown): { page?: LandingPage; diag
 			const listStyle = version === 3 ? b.list_style : format === "checklist" || format === "cross_list" ? format : "standard";
 			if (!["standard", "checklist", "cross_list"].includes(String(listStyle))) { report("list_style", "invalid_choice"); return; }
 			const profile = image(b.profile_image, b.profile_alt, "profile_image");
-			const gallery = entries(b.gallery, "gallery").flatMap(([i, r]) => { const img = image(r.image, r.alt, `gallery[${i}].image`, true); return img ? [{ ...img, caption: text(r.caption) }] : []; });
+			// Portable Text entries attach videos to existing gallery covers by media ID.
+			const videos = new Map<string, string>();
+			const sectionBody = version === 3 && Array.isArray(b.body) ? b.body.filter((item, i) => {
+				const video = record(item);
+				if (video?._type !== "landingVideo") return true;
+				const src = galleryVideoSource(video.src), posterId = text(video.posterId);
+				if (src && posterId && !videos.has(posterId)) {
+					videos.set(posterId, src);
+				} else {
+					report(`body[${i}]`, "invalid_gallery_video");
+				}
+				return false;
+			}) : b.body;
+			const gallery = entries(b.gallery, "gallery").flatMap(([i, r]): GalleryItem[] => {
+				const media = image(r.image, r.alt, `gallery[${i}].image`, true);
+				if (!media) return [];
+				const caption = text(r.caption);
+				const posterId = text(record(r.image)?.id);
+				const src = posterId ? videos.get(posterId) : undefined;
+				if (posterId && src) {
+					videos.delete(posterId);
+					return [{ kind: "video", src, poster: media, caption }];
+				}
+				return [{ kind: "image", image: media, caption }];
+			});
+			if (videos.size) report("body", "missing_gallery_video_poster");
 			const cards = entries(b.cards, "cards").flatMap(([i, r]) => { const title = required(r.title, `cards[${i}].title`), body = required(r.body, `cards[${i}].body`); return title && body ? [{ title, body }] : []; });
 			const faq = entries(b.faq_items, "faq_items").flatMap(([i, r]) => { const question = required(r.question, `faq_items[${i}].question`), answer = required(r.answer, `faq_items[${i}].answer`); return question && answer ? [{ question, answer }] : []; });
-			const body = version === 3 ? richBody() : plainTextToRichText(texts(b.paragraphs, "paragraphs"), format !== "paragraphs");
+			const body = version === 3 ? richBody(false, sectionBody) : plainTextToRichText(texts(b.paragraphs, "paragraphs"), format !== "paragraphs");
 			if (!body.length && !cards.length && !gallery.length && !faq.length && !profile) { report("content", "required"); return; }
 			if (title) page.blocks.push({ kind: "section", title, id: text(b.id), kicker: text(b.kicker), surface, listStyle: listStyle as ListStyle, mediaLayout, body, cards, orderedCards: b.ordered_cards === true, profile: profile ? { ...profile, caption: text(b.profile_caption) } : undefined, gallery, faq });
 		} else if (kind === "landing_testimonials") {

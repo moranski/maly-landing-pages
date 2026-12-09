@@ -177,9 +177,9 @@ const extraExamples = [
             <DemoFrame id="gallery" title="מקטע תוכן — גלריה" type="landing_content_section" fields="gallery[].image, gallery[].alt, gallery[].caption" display={["Section", "ImageGallery"]}>
                 <p class="demo-note">רקע הגלריה נבחר במפורש ואינו תלוי בנוכחות תמונות.</p>
                 <Section title="גלריה לדוגמה" surface="navy">
-                    <ImageGallery images={[
-                        { src: "/images/blocks-demo/lesson.svg", alt: "איור של כרטיסיות אותיות לדוגמה", caption: "תמונה ראשונה — כרטיסיות להמחשה" },
-                        { src: "/images/blocks-demo/practice.svg", alt: "איור של דף תרגול לדוגמה", caption: "תמונה שנייה — דף תרגול להמחשה" },
+                    <ImageGallery items={[
+                        { kind: "image", image: { src: "/images/blocks-demo/lesson.svg", alt: "איור של כרטיסיות אותיות לדוגמה" }, caption: "תמונה ראשונה — כרטיסיות להמחשה" },
+                        { kind: "image", image: { src: "/images/blocks-demo/practice.svg", alt: "איור של דף תרגול לדוגמה" }, caption: "תמונה שנייה — דף תרגול להמחשה" },
                     ]} />
                 </Section>
             </DemoFrame>
@@ -223,7 +223,7 @@ const extraExamples = [
             <DemoFrame id="single-card" title="כרטיס בודד" type="landing_content_section" fields="cards[].title, cards[].body" display={["CardGrid"]}><CardGrid items={[cards[0]]} /></DemoFrame>
             <DemoFrame id="single-ordered" title="כרטיס ממוספר בודד" type="landing_content_section" fields="cards[], ordered_cards" display={["CardGrid"]}><CardGrid items={[cards[0]]} ordered /></DemoFrame>
             <DemoFrame id="numbered-badge" title="תג מספר — בנפרד" display={["CardGrid"]}><span class="info-card__index">1</span></DemoFrame>
-            <DemoFrame id="single-image" title="תמונה וכיתוב" type="landing_content_section" fields="gallery[].image, alt, caption" display={["ImageGallery"]}><ImageGallery images={[{ src: "/images/blocks-demo/lesson.svg", alt: "כרטיסיות מאוירות להמחשה", caption: "רואים דוגמה — איור מקומי" }]} /></DemoFrame>
+            <DemoFrame id="single-image" title="תמונה וכיתוב" type="landing_content_section" fields="gallery[].image, alt, caption" display={["ImageGallery"]}><ImageGallery items={[{ kind: "image", image: { src: "/images/blocks-demo/lesson.svg", alt: "כרטיסיות מאוירות להמחשה" }, caption: "רואים דוגמה — איור מקומי" }]} /></DemoFrame>
             <DemoFrame id="single-faq" title="שאלה ותשובה בודדות" type="landing_content_section" fields="faq_items[].question, answer" display={["FaqList"]}><FaqList items={[faq[1]]} /></DemoFrame>
             <DemoFrame id="testimonial" title="מקום לעדות מאושרת — הצעת תצוגה" display={["Section"]}><div class="testimonial-placeholder">כאן תופיע עדות מאושרת</div><p class="demo-note">עדויות אמיתיות מנוהלות בבלוק landing_testimonials; כאן מוצג רכיב הדגמה בלבד.</p></DemoFrame>
             <DemoFrame id="check-item" title="פריט ברשימה" type="landing_offer" fields="includes[].text" display={["OfferBlock"]}><ul class="check-list"><li>פרט ראשון לדוגמה</li></ul></DemoFrame>

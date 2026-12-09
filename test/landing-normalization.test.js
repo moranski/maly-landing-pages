@@ -39,6 +39,36 @@ test('section image placement uses only CMS choices and retains stacked legacy l
   }
 });
 
+test('gallery videos match their cover by media ID and keep image-only entries intact', () => {
+  const gallery = [
+    { image: { id: 'first', src: '/first.webp' }, alt: 'First cover' },
+    { image: { id: 'middle', src: '/middle.webp' }, alt: 'Photo' },
+    { image: { id: 'last', src: '/last.webp' }, alt: 'Last cover' },
+  ];
+  const local = '/_emdash/api/media/file/first.mp4';
+  const external = 'https://example.com/testimonials/last.mp4';
+  const config = { _version: 3, list_style: 'standard', gallery };
+  const body = [
+    { _type: 'landingVideo', posterId: 'last', src: external, private: 'PRIVATE' },
+    { _type: 'landingVideo', posterId: 'first', src: local },
+  ];
+  const { page, diagnostics } = normalize(section({ ...config, body }));
+  assert.deepEqual(diagnostics, []);
+  assert.deepEqual(page.blocks[0].gallery, [
+    { kind: 'video', src: local, poster: { src: '/first.webp', alt: 'First cover' }, caption: undefined },
+    { kind: 'image', image: { src: '/middle.webp', alt: 'Photo' }, caption: undefined },
+    { kind: 'video', src: external, poster: { src: '/last.webp', alt: 'Last cover' }, caption: undefined },
+  ]);
+  assert.deepEqual(page.blocks[0].body, []);
+  assert.ok(!JSON.stringify(page).includes('PRIVATE'));
+  const invalid = normalize(section({ ...config, body: [
+    { _type: 'landingVideo', posterId: 'first', src: '//example.com/first.mp4' },
+    { _type: 'landingVideo', posterId: 'missing', src: external },
+  ] }));
+  assert.deepEqual(invalid.diagnostics.map(item => item.code), ['invalid_gallery_video', 'missing_gallery_video_poster']);
+  assert.ok(invalid.page.blocks[0].gallery.every(item => item.kind === 'image'));
+});
+
 test('CMS brand logo uses media alt and dimensions without leaking internal fields', () => {
   const data = { title: 'Page', description: 'Description', lang: 'he', dir: 'rtl', layout: [hero()] };
   const logo = { id: 'logo', alt: 'Brand logo', width: 450, height: 440, meta: { storageKey: 'logo.webp', agent_context: 'PRIVATE' } };

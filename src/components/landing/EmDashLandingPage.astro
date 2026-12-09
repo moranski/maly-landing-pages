@@ -31,7 +31,7 @@ if (!page) {
         {block.cards.length > 0 && <CardGrid ordered={block.orderedCards} items={block.cards} />}
         {block.orderedCards && <RichTextContent body={block.body} listStyle={block.listStyle} />}
         {block.profile && <ProfileImage slot="media" {...block.profile} variant="editorial" />}
-        {block.gallery.length > 0 && <ImageGallery slot="media" images={block.gallery} preserveAspect={block.mediaLayout !== "stacked"} />}
+        {block.gallery.length > 0 && <ImageGallery slot="media" items={block.gallery} preserveAspect={block.mediaLayout !== "stacked"} />}
         {block.faq.length > 0 && <FaqList items={block.faq} />}
       </Section>;
       if (block.kind === "testimonials") return <TestimonialsBlock title={block.title} testimonials={block.items} />;
