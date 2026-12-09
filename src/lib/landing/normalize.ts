@@ -175,7 +175,7 @@ export function normalizeLandingPage(input: unknown): { page?: LandingPage; diag
 			const listStyle = version === 3 ? b.list_style : format === "checklist" || format === "cross_list" ? format : "standard";
 			if (!["standard", "checklist", "cross_list"].includes(String(listStyle))) { report("list_style", "invalid_choice"); return; }
 			const profile = image(b.profile_image, b.profile_alt, "profile_image");
-			// Portable Text entries attach videos to existing gallery covers by media ID.
+			// Older revisions attach videos to gallery covers through Portable Text.
 			const videos = new Map<string, string>();
 			const sectionBody = version === 3 && Array.isArray(b.body) ? b.body.filter((item, i) => {
 				const video = record(item);
@@ -192,13 +192,14 @@ export function normalizeLandingPage(input: unknown): { page?: LandingPage; diag
 				const media = image(r.image, r.alt, `gallery[${i}].image`, true);
 				if (!media) return [];
 				const caption = text(r.caption);
+				const videoUrl = version === 3 ? r.video_url : undefined;
+				const gallerySource = galleryVideoSource(videoUrl);
+				if (videoUrl != null && videoUrl !== "" && !gallerySource) report(`gallery[${i}].video_url`, "invalid_gallery_video");
 				const posterId = text(record(r.image)?.id);
-				const src = posterId ? videos.get(posterId) : undefined;
-				if (posterId && src) {
-					videos.delete(posterId);
-					return [{ kind: "video", src, poster: media, caption }];
-				}
-				return [{ kind: "image", image: media, caption }];
+				const legacySource = posterId ? videos.get(posterId) : undefined;
+				if (posterId) videos.delete(posterId);
+				const src = gallerySource ?? legacySource;
+				return [src ? { kind: "video", src, poster: media, caption } : { kind: "image", image: media, caption }];
 			});
 			if (videos.size) report("body", "missing_gallery_video_poster");
 			const cards = entries(b.cards, "cards").flatMap(([i, r]) => { const title = required(r.title, `cards[${i}].title`), body = required(r.body, `cards[${i}].body`); return title && body ? [{ title, body }] : []; });

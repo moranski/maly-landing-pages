@@ -69,6 +69,28 @@ test('gallery videos match their cover by media ID and keep image-only entries i
   assert.ok(invalid.page.blocks[0].gallery.every(item => item.kind === 'image'));
 });
 
+test('gallery rows carry their video sources without section body content', () => {
+  const video = '/_emdash/api/media/file/testimonial.mp4';
+  const { page, diagnostics } = normalize(section({
+    _version: 3,
+    list_style: 'standard',
+    gallery: [
+      { image: '/cover.webp', alt: 'Cover', caption: 'Testimonial', video_url: video },
+      { image: '/photo.webp', alt: 'Photo' },
+      { image: '/other.webp', alt: 'Other cover', video_url: '//example.com/video.mp4' },
+    ],
+  }));
+  assert.deepEqual(page.blocks[0].body, []);
+  assert.deepEqual(page.blocks[0].gallery, [
+    { kind: 'video', src: video, poster: { src: '/cover.webp', alt: 'Cover' }, caption: 'Testimonial' },
+    { kind: 'image', image: { src: '/photo.webp', alt: 'Photo' }, caption: undefined },
+    { kind: 'image', image: { src: '/other.webp', alt: 'Other cover' }, caption: undefined },
+  ]);
+  assert.deepEqual(diagnostics.map(({path, code}) => ({path, code})), [
+    { path: 'layout[1].gallery[2].video_url', code: 'invalid_gallery_video' },
+  ]);
+});
+
 test('CMS brand logo uses media alt and dimensions without leaking internal fields', () => {
   const data = { title: 'Page', description: 'Description', lang: 'he', dir: 'rtl', layout: [hero()] };
   const logo = { id: 'logo', alt: 'Brand logo', width: 450, height: 440, meta: { storageKey: 'logo.webp', agent_context: 'PRIVATE' } };
