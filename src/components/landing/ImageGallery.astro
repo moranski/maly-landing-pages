@@ -16,14 +16,14 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 <div class:list={["image-gallery", items.length === 1 && "image-gallery--single", preserveAspect && "image-gallery--natural"]}>
 	{
 		items.map((item) => (
-			<figure>
+			<figure class:list={[item.kind === "video" && "gallery-video-item"]}>
 				{item.kind === "video" ? (
-					<div class="gallery-video">
+					<div class="gallery-video" style={{ "--gallery-video-ratio": `${item.poster.width ?? 576} / ${item.poster.height ?? 1024}` }}>
 						<button class="gallery-video__cover" type="button" aria-label={`ניגון הסרטון — ${item.caption ?? item.poster.alt}`}>
 							<img src={item.poster.src} alt="" width={item.poster.width ?? 576} height={item.poster.height ?? 1024} loading="lazy" decoding="async" />
 							<span class="gallery-video__play" aria-hidden="true">▶</span>
 						</button>
-						<video hidden playsinline preload="none" width={item.poster.width ?? 576} height={item.poster.height ?? 1024} aria-label={item.caption ?? item.poster.alt}>
+						<video class="gallery-video__player" hidden playsinline preload="none" aria-label={item.caption ?? item.poster.alt}>
 							<source src={item.src} type="video/mp4" />
 							<a href={item.src}>לפתיחת הסרטון</a>
 						</video>
@@ -89,35 +89,12 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 		border-radius: 10px;
 	}
 	.image-gallery--natural img { display: block; width: auto; max-width: 100%; aspect-ratio: auto; height: auto; object-fit: contain; margin-inline: auto; }
-	.image-gallery--single.image-gallery--natural figure { width: fit-content; max-width: 100%; justify-self: center; }
-
-	.gallery-video {
-		width: min(100%, 22rem);
-		margin-inline: auto;
-	}
-
-	.gallery-video__cover,
-	.gallery-video video {
-		width: 100%;
-		border-radius: 10px;
-		background: #000;
-	}
-
-	.gallery-video :is(.gallery-video__cover, video):not([hidden]) { display: block; }
+	.image-gallery--single.image-gallery--natural figure:not(.gallery-video-item) { width: fit-content; max-width: 100%; justify-self: center; }
 
 	.gallery-video__cover {
-		position: relative;
 		padding: 0;
 		border: 0;
 		cursor: pointer;
-	}
-
-	.gallery-video .gallery-video__cover img {
-		display: block;
-		width: 100%;
-		height: auto;
-		aspect-ratio: auto;
-		object-fit: contain;
 	}
 
 	.gallery-video__play {
@@ -135,12 +112,7 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 		font-size: 1.25rem;
 	}
 
-	.gallery-video video {
-		height: auto;
-		object-fit: contain;
-	}
-
-	.gallery-video :is(.gallery-video__cover, video):focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
+	.gallery-video :is(.gallery-video__cover, .gallery-video__player):focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
 
 	.image-gallery figcaption {
 		margin-block-start: var(--space-3);
@@ -150,4 +122,33 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 		text-align: center;
 	}
 	}
+
+	.gallery-video {
+		position: relative;
+		width: min(100%, 22rem);
+		aspect-ratio: var(--gallery-video-ratio);
+		margin-inline: auto;
+	}
+
+	/* Match the cascade of the global image and video styles. */
+	.gallery-video__cover,
+	.gallery-video__player {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		border-radius: 10px;
+		background: #000;
+	}
+
+	.gallery-video__cover[hidden],
+	.gallery-video__player[hidden] { display: none; }
+
+	.gallery-video__cover img {
+		width: 100%;
+		height: 100%;
+	}
+
+	.gallery-video__cover img,
+	.gallery-video__player { object-fit: contain; }
 </style>
