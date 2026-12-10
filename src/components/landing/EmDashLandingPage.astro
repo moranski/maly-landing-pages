@@ -2,6 +2,7 @@
 // Co-authored-by: Codex <codex@openai.com>
 import CardGrid from "./CardGrid.astro";
 import FinalCta from "./FinalCta.astro";
+import ImageCarousel from "./ImageCarousel.astro";
 import ImageGallery from "./ImageGallery.astro";
 import LandingPageLayout from "../../layouts/LandingPage.astro";
 import LandingPageContent from "./LandingPageContent.astro";
@@ -14,8 +15,8 @@ import TestimonialsBlock from "./TestimonialsBlock.astro";
 import type { EditProxy } from "emdash";
 import { normalizeLandingPage } from "../../lib/landing/normalize";
 
-interface Props { page: unknown; preview?: boolean; contentId?: string; edit?: EditProxy; readingCheckout?: boolean; }
-const { page: rawPage, contentId, edit, preview = false, readingCheckout = false } = Astro.props;
+interface Props { page: unknown; preview?: boolean; contentId?: string; edit?: EditProxy; readingCheckout?: boolean; carouselSectionId?: string; }
+const { page: rawPage, contentId, edit, preview = false, readingCheckout = false, carouselSectionId } = Astro.props;
 const { page, diagnostics } = normalizeLandingPage(rawPage);
 if (diagnostics.length) console.warn("Landing page validation", diagnostics);
 if (!page) {
@@ -26,14 +27,21 @@ if (!page) {
 <LandingPageLayout page={page} preview={preview} contentId={contentId} edit={edit}>
   <LandingPageContent page={page} layoutEdit={edit?.layout}>
     {page.blocks.map(block => {
-      if (block.kind === "section") return <Section surface={block.surface} id={block.id} kicker={block.kicker} title={block.title} mediaLayout={block.profile ? "image-right" : block.mediaLayout} profileLayout={Boolean(block.profile)}>
-        {!block.orderedCards && <RichTextContent body={block.body} listStyle={block.listStyle} />}
-        {block.cards.length > 0 && <CardGrid ordered={block.orderedCards} items={block.cards} />}
-        {block.orderedCards && <RichTextContent body={block.body} listStyle={block.listStyle} />}
-        {block.profile && <ProfileImage slot="media" {...block.profile} variant="editorial" />}
-        {block.gallery.length > 0 && <ImageGallery slot="media" items={block.gallery} preserveAspect={block.mediaLayout !== "stacked"} />}
-        {block.faq.length > 0 && <FaqList items={block.faq} />}
-      </Section>;
+      if (block.kind === "section") {
+        const carousel = carouselSectionId && carouselSectionId === block.id &&
+          block.gallery.length > 1 && block.gallery.every(item => item.kind === "image") ? block.gallery : undefined;
+        return <Section surface={block.surface} id={block.id} kicker={block.kicker} title={block.title} mediaLayout={block.profile ? "image-right" : block.mediaLayout} profileLayout={Boolean(block.profile)}>
+          {!block.orderedCards && <RichTextContent body={block.body} listStyle={block.listStyle} />}
+          {block.cards.length > 0 && <CardGrid ordered={block.orderedCards} items={block.cards} />}
+          {block.orderedCards && <RichTextContent body={block.body} listStyle={block.listStyle} />}
+          {block.profile && <ProfileImage slot="media" {...block.profile} variant="editorial" />}
+          {block.gallery.length > 0 && <Fragment slot="media">
+            {carousel ? <ImageCarousel items={carousel} label={block.title} /> :
+              <ImageGallery items={block.gallery} preserveAspect={block.mediaLayout !== "stacked"} />}
+          </Fragment>}
+          {block.faq.length > 0 && <FaqList items={block.faq} />}
+        </Section>;
+      }
       if (block.kind === "testimonials") return <TestimonialsBlock title={block.title} testimonials={block.items} />;
       if (block.kind === "offer") return <OfferBlock title={block.title} body={block.body} includes={block.includes} kicker={block.kicker} cta={block.cta} readingCheckout={readingCheckout} preview={preview} />;
       if (block.kind === "final") return <FinalCta kicker={block.kicker} cta={block.cta} image={block.image}><h2>{block.heading}</h2><RichTextContent body={block.body} />{block.signature && <strong>{block.signature}</strong>}</FinalCta>;
