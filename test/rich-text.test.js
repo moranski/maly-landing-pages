@@ -53,6 +53,13 @@ test('empty rich text fails required bodies while structural-only sections stay 
   }
 });
 
+test('an explicitly selected heading-only section keeps its title without media', () => {
+  const layout = [hero, section({ id: 'transition', gallery: [] }), section({ id: 'other' })];
+  const result = normalizeLandingPage({ ...metadata, layout }, { headingOnlySectionId: 'transition' });
+  assert.deepEqual(result.page.blocks.map(block => [block.id, block.title, block.gallery]), [['transition', layout[1].title, []]]);
+  assert.deepEqual(result.diagnostics, [{ path: 'layout[2].content', code: 'required', blockKey: 'section' }]);
+});
+
 test('list style does not convert paragraphs or override numbered lists', () => {
   const body = [text('Paragraph'), text('Bullet', { listItem: 'bullet', level: 1 }), text('Number', { listItem: 'number', level: 1 })];
   for (const list_style of ['standard', 'checklist', 'cross_list']) {

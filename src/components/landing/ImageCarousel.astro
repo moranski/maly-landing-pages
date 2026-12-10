@@ -13,12 +13,14 @@ const { items, label } = Astro.props;
 
 <landing-image-carousel role="group" aria-label={label}>
 	<div class="carousel-slides">
-		{items.map(({ image, caption }) => (
-			<figure>
-				<img {...responsiveMediaImage(image.src, [320, 480, 640, 768, 880], "auto, (min-width: 840px) 680px, calc(100vw - 96px)", !import.meta.env.DEV, image.width)} alt={image.alt} width={image.width} height={image.height} loading="lazy" decoding="async" />
-				{caption && <figcaption>{caption}</figcaption>}
-			</figure>
-		))}
+		<div class="carousel-track">
+			{items.map(({ image, caption }) => (
+				<figure>
+					<img {...responsiveMediaImage(image.src, [320, 480, 640, 768, 880], "auto, (min-width: 840px) 680px, 100vw", !import.meta.env.DEV, image.width)} alt={image.alt} width={image.width} height={image.height} loading="lazy" decoding="async" />
+					{caption && <figcaption>{caption}</figcaption>}
+				</figure>
+			))}
+		</div>
 		<button class="carousel-surface" type="button" aria-label="עצירת מעבר אוטומטי" aria-description="השתמשו בחיצי המקלדת כדי לעבור בין קבוצות הלוגואים." hidden></button>
 	</div>
 	<div class="carousel-dots" aria-hidden="true" hidden>
@@ -29,121 +31,129 @@ const { items, label } = Astro.props;
 
 <script>
 	for (const carousel of document.querySelectorAll("landing-image-carousel")) {
-		const slides = [...carousel.querySelectorAll("figure")];
-		const track = carousel.querySelector<HTMLElement>(".carousel-slides")!;
-		const surface = track.querySelector<HTMLButtonElement>(".carousel-surface")!;
+		const viewport = carousel.querySelector<HTMLElement>(".carousel-slides")!;
+		const track = viewport.querySelector<HTMLElement>(".carousel-track")!;
+		const slides = [...track.querySelectorAll("figure")];
+		const surface = viewport.querySelector<HTMLButtonElement>(".carousel-surface")!;
 		const pagination = carousel.querySelector<HTMLElement>(".carousel-dots")!;
 		const dots = [...pagination.children];
 		const status = carousel.querySelector("[data-status]")!;
 		const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 		const rtl = getComputedStyle(track).direction === "rtl";
+		const millisecondsPerSlide = 7000;
+		let position = 0;
 		let current = 0;
 		let playing = !reducedMotion.matches;
-		let hovered = false;
 		let visible = false;
-		let timer: number | undefined;
+		let frame: number | undefined;
+		let lastFrame: number | undefined;
 		let gesture: { id: number; x: number; y: number } | undefined;
-		let suppressClick = false;
-		let transition: Animation[] = [];
+		let movement: { from: number; to: number; start: number } | undefined;
 
-		function advance(step: number, announce = false) {
-			const previous = slides[current];
+		function paint(value: number) {
+			position = (value % slides.length + slides.length) % slides.length;
+			track.style.transform = `translate3d(${position * (rtl ? 100 : -100)}%, 0, 0)`;
+			const closest = Math.round(position) % slides.length;
+			if (closest === current) return;
 			dots[current].removeAttribute("data-active");
-			current = (current + step + slides.length) % slides.length;
-			const next = slides[current];
+			current = closest;
 			dots[current].setAttribute("data-active", "");
+		}
 
-			for (const animation of transition) animation.cancel();
-			transition = [];
-			const animate = !reducedMotion.matches;
-			for (const slide of slides) {
-				slide.hidden = slide !== next && (!animate || slide !== previous);
-				slide.inert = slide !== next;
+		function tick(now: number) {
+			frame = undefined;
+			if (movement) {
+				const progress = Math.min((now - movement.start) / 360, 1);
+				const eased = 1 - (1 - progress) ** 3;
+				paint(movement.from + (movement.to - movement.from) * eased);
+				if (progress === 1) movement = undefined;
+			} else if (lastFrame !== undefined) {
+				paint(position + Math.min(now - lastFrame, 100) / millisecondsPerSlide);
 			}
-
-			if (animate) {
-				const offset = step * (rtl ? 100 : -100);
-				const options = { duration: 360, easing: "ease-in-out" };
-				const exit = previous.animate([{ transform: "translateX(0)" }, { transform: `translateX(${offset}%)` }], options);
-				const enter = next.animate([{ transform: `translateX(${-offset}%)` }, { transform: "translateX(0)" }], options);
-				transition = [exit, enter];
-				void exit.finished.then(() => { previous.hidden = true; }, () => {});
-			}
-			if (announce) status.textContent = `קבוצת לוגואים ${current + 1} מתוך ${slides.length}. ${next.querySelector("img")?.alt ?? ""}`;
+			lastFrame = now;
 			schedule();
 		}
 
 		function schedule() {
-			window.clearTimeout(timer);
-			if (!playing || hovered || gesture || !visible || document.hidden || surface.matches(":focus-visible")) return;
-			timer = window.setTimeout(() => advance(1), 5000);
+			if (!document.hidden && visible && (playing || movement)) {
+				frame ??= requestAnimationFrame(tick);
+				return;
+			}
+			if (frame !== undefined) cancelAnimationFrame(frame);
+			frame = lastFrame = undefined;
+		}
+
+		function advance(step: number) {
+			const target = Math.round(position) + step;
+			const next = (target + slides.length) % slides.length;
+			if (reducedMotion.matches) paint(target);
+			else movement = { from: position, to: target, start: performance.now() };
+			status.textContent = `קבוצת לוגואים ${next + 1} מתוך ${slides.length}. ${slides[next].querySelector("img")?.alt ?? ""}`;
+			schedule();
 		}
 
 		function setPlaying(value: boolean) {
 			playing = value;
+			movement = undefined;
 			pagination.dataset.paused = String(!value);
 			surface.setAttribute("aria-label", value ? "עצירת מעבר אוטומטי" : "הפעלת מעבר אוטומטי");
 			schedule();
 		}
 
-		for (const slide of slides.slice(1)) slide.hidden = true;
-		track.dataset.ready = "";
+		// Repeat the first frame to make the end of the track meet its beginning.
+		const firstRepeat = slides[0].cloneNode(true) as HTMLElement;
+		firstRepeat.inert = true;
+		firstRepeat.setAttribute("aria-hidden", "true");
+		track.append(firstRepeat);
+		viewport.dataset.ready = "";
 		pagination.hidden = false;
 		surface.hidden = false;
 		setPlaying(playing);
 		surface.addEventListener("click", event => {
-			if (!suppressClick || event.detail === 0) setPlaying(!playing);
+			// Keyboard and assistive technology activate the button without a pointer gesture.
+			if (event.detail === 0) setPlaying(!playing);
 		});
 		surface.addEventListener("keydown", event => {
 			if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
 			event.preventDefault();
-			advance((event.key === "ArrowLeft") === rtl ? 1 : -1, true);
+			advance((event.key === "ArrowLeft") === rtl ? 1 : -1);
 		});
 		surface.addEventListener("pointerdown", event => {
 			if (!event.isPrimary || event.button !== 0) return;
 			gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
-			suppressClick = false;
 			surface.setPointerCapture(event.pointerId);
-			schedule();
 		});
 		surface.addEventListener("pointerup", event => {
 			if (gesture?.id !== event.pointerId) return;
 			const dx = event.clientX - gesture.x;
 			const dy = event.clientY - gesture.y;
 			gesture = undefined;
-			suppressClick = Math.max(Math.abs(dx), Math.abs(dy)) > 10;
-			if (Math.abs(dx) >= 32 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-				advance((dx > 0) === rtl ? 1 : -1, true);
-			} else schedule();
+			if (Math.max(Math.abs(dx), Math.abs(dy)) <= 10) {
+				setPlaying(!playing);
+			} else if (Math.abs(dx) >= 32 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+				advance((dx > 0) === rtl ? 1 : -1);
+			}
 		});
 		surface.addEventListener("lostpointercapture", event => {
-			if (gesture?.id !== event.pointerId) return;
-			gesture = undefined;
-			schedule();
+			if (gesture?.id === event.pointerId) gesture = undefined;
 		});
-		surface.addEventListener("focus", schedule);
-		surface.addEventListener("blur", schedule);
-		track.addEventListener("pointerenter", event => {
-			if (event.pointerType === "touch") return;
-			hovered = true;
-			schedule();
-		});
-		track.addEventListener("pointerleave", () => { hovered = false; schedule(); });
 		document.addEventListener("visibilitychange", schedule);
 		reducedMotion.addEventListener("change", event => { if (event.matches) setPlaying(false); });
 		new IntersectionObserver(([entry]) => {
 			visible = entry.isIntersecting;
-			if (visible) for (const img of carousel.querySelectorAll("img")) img.loading = "eager";
+			if (visible) for (const img of track.querySelectorAll("img")) img.loading = "eager";
 			schedule();
-		}).observe(carousel);
+		}).observe(viewport);
 	}
 </script>
 
 <style>
 	landing-image-carousel { display: flex; flex-direction: column; width: min(100%, 44rem); margin-inline: auto; gap: .75rem; }
-	.carousel-slides { position: relative; display: grid; gap: .75rem; }
+	.carousel-slides { position: relative; }
+	.carousel-track { display: grid; gap: .75rem; }
 	.carousel-slides[data-ready] { overflow: clip; border-radius: var(--radius-card); }
-	.carousel-slides[data-ready] figure { grid-area: 1 / 1; }
+	.carousel-slides[data-ready] .carousel-track { display: flex; gap: 0; }
+	.carousel-slides[data-ready] figure { flex: 0 0 100%; min-inline-size: 0; }
 	figure { margin: 0; padding: clamp(.375rem, 1.4vw, .875rem); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: white; }
 	img { display: block; width: 100%; height: auto; object-fit: contain; }
 	figcaption { padding: .5rem; text-align: center; }
@@ -154,6 +164,13 @@ const { items, label } = Astro.props;
 	.carousel-dots span { inline-size: .375rem; block-size: .375rem; border-radius: 50%; background: var(--color-border); }
 	.carousel-dots span[data-active] { background: var(--color-ink); }
 	.carousel-dots[data-paused="true"] span[data-active] { border-radius: 0; background: linear-gradient(to right, var(--color-ink) 35%, transparent 35% 65%, var(--color-ink) 65%); }
-	.carousel-surface[hidden], .carousel-dots[hidden], figure[hidden] { display: none; }
+	.carousel-surface[hidden], .carousel-dots[hidden] { display: none; }
 	.carousel-status { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+	@media (max-width: 760px) {
+		landing-image-carousel {
+			width: calc(100% + 2 * var(--gallery-mobile-bleed, 0px));
+			margin-inline: calc(-1 * var(--gallery-mobile-bleed, 0px));
+		}
+		.carousel-slides[data-ready], figure { border-radius: 0; }
+	}
 </style>

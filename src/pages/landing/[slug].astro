@@ -29,5 +29,6 @@ const pageData = {
 <EmDashLandingPage
 	page={pageData} contentId={entry.id} preview={isPreview} edit={entry.edit} readingCheckout={slug === "reading"}
 	carouselSectionId={slug === "english-nobreaks" ? "organizations" : undefined}
-	imageGalleryWidths={slug === "english-nobreaks" ? { press: "mobile-wide", method: "wide", values: "mobile-wide" } : undefined}
+	headingOnlySectionId={slug === "english-nobreaks" ? "loop" : undefined}
+	imageGalleryWidths={slug === "english-nobreaks" ? { press: "mobile-wide", "missed-opportunities": "mobile-wide", method: "wide", values: "mobile-wide" } : undefined}
 />

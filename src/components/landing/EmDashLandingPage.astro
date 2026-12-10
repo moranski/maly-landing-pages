@@ -22,10 +22,11 @@ interface Props {
   edit?: EditProxy;
   readingCheckout?: boolean;
   carouselSectionId?: string;
+  headingOnlySectionId?: string;
   imageGalleryWidths?: Partial<Record<string, "wide" | "mobile-wide">>;
 }
-const { page: rawPage, contentId, edit, preview = false, readingCheckout = false, carouselSectionId, imageGalleryWidths } = Astro.props;
-const { page, diagnostics } = normalizeLandingPage(rawPage);
+const { page: rawPage, contentId, edit, preview = false, readingCheckout = false, carouselSectionId, headingOnlySectionId, imageGalleryWidths } = Astro.props;
+const { page, diagnostics } = normalizeLandingPage(rawPage, { headingOnlySectionId });
 if (diagnostics.length) console.warn("Landing page validation", diagnostics);
 if (!page) {
   Astro.response.status = 500;

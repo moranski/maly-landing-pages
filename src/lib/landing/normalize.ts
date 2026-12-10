@@ -86,7 +86,7 @@ function normalizeMediaImage(value: unknown, alt: unknown, report: (code: string
 }
 
 /** CMS shapes and retained-version compatibility stop at this boundary. */
-export function normalizeLandingPage(input: unknown): { page?: LandingPage; diagnostics: Diagnostic[] } {
+export function normalizeLandingPage(input: unknown, { headingOnlySectionId }: { headingOnlySectionId?: string } = {}): { page?: LandingPage; diagnostics: Diagnostic[] } {
 	const diagnostics: Diagnostic[] = [];
 	const data = record(input) ?? {};
 	const issue = (path: string, code: string, blockKey?: string) => diagnostics.push({ path, code, ...(blockKey ? { blockKey } : {}) });
@@ -162,6 +162,7 @@ export function normalizeLandingPage(input: unknown): { page?: LandingPage; diag
 			if (title && subtitle && body.length) page.hero = { title, subtitle, body, eyebrow: text(b.eyebrow), primaryCta, facts, visual: visual ? { ...visual, title: visualTitle, caption: visualCaption } : undefined };
 		} else if (kind === "landing_content_section") {
 			const title = required(b.title, "title");
+			const id = text(b.id);
 			let mediaLayout: SectionMediaLayout = "stacked";
 			if (b.media_layout !== undefined && b.media_layout !== null && b.media_layout !== "") {
 				if (typeof b.media_layout === "string" && Object.hasOwn(mediaLayouts, b.media_layout)) mediaLayout = mediaLayouts[b.media_layout];
@@ -205,8 +206,8 @@ export function normalizeLandingPage(input: unknown): { page?: LandingPage; diag
 			const cards = entries(b.cards, "cards").flatMap(([i, r]) => { const title = required(r.title, `cards[${i}].title`), body = required(r.body, `cards[${i}].body`); return title && body ? [{ title, body }] : []; });
 			const faq = entries(b.faq_items, "faq_items").flatMap(([i, r]) => { const question = required(r.question, `faq_items[${i}].question`), answer = required(r.answer, `faq_items[${i}].answer`); return question && answer ? [{ question, answer }] : []; });
 			const body = version === 3 ? richBody(false, sectionBody) : plainTextToRichText(texts(b.paragraphs, "paragraphs"), format !== "paragraphs");
-			if (!body.length && !cards.length && !gallery.length && !faq.length && !profile) { report("content", "required"); return; }
-			if (title) page.blocks.push({ kind: "section", title, id: text(b.id), kicker: text(b.kicker), surface, listStyle: listStyle as ListStyle, mediaLayout, body, cards, orderedCards: b.ordered_cards === true, profile: profile ? { ...profile, caption: text(b.profile_caption) } : undefined, gallery, faq });
+			if (!body.length && !cards.length && !gallery.length && !faq.length && !profile && (!headingOnlySectionId || id !== headingOnlySectionId)) { report("content", "required"); return; }
+			if (title) page.blocks.push({ kind: "section", title, id, kicker: text(b.kicker), surface, listStyle: listStyle as ListStyle, mediaLayout, body, cards, orderedCards: b.ordered_cards === true, profile: profile ? { ...profile, caption: text(b.profile_caption) } : undefined, gallery, faq });
 		} else if (kind === "landing_testimonials") {
 			const title = required(b.title, "title");
 			const items = entries(b.testimonials, "testimonials").flatMap(([i, r]) => {

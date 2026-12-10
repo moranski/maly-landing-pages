@@ -13,8 +13,8 @@ const { items, preserveAspect = false, displayWidth } = Astro.props;
 // Keep the existing 416px fallback when CMS source dimensions are unknown.
 const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 832, 1120, 1344] : [224, 320, 416, 640, 832];
 const defaultSizes = "(min-width: 1504px) 651px, (min-width: 1024px) calc((100vw - 202px) / 2), (min-width: 512px) 416px, calc(100vw - 96px)";
-const sizes = displayWidth === "wide" ? "(min-width: 761px) 618px, calc(100vw - 56px)" :
-	displayWidth === "mobile-wide" ? `(max-width: 760px) calc(100vw - 56px), ${defaultSizes}` : defaultSizes;
+const sizes = displayWidth === "wide" ? "(min-width: 761px) 618px, 100vw" :
+	displayWidth === "mobile-wide" ? `(max-width: 760px) 100vw, ${defaultSizes}` : defaultSizes;
 ---
 
 <div class:list={["image-gallery", items.length === 1 && "image-gallery--single", preserveAspect && "image-gallery--natural"]} data-display-width={displayWidth}>
@@ -98,9 +98,12 @@ const sizes = displayWidth === "wide" ? "(min-width: 761px) 618px, calc(100vw - 
 	.image-gallery--single[data-display-width="wide"] figure:not(.gallery-video-item) { width: 100%; }
 	.image-gallery[data-display-width="wide"] img { width: 100%; }
 	@media (max-width: 760px) {
-		.image-gallery[data-display-width] { width: calc(100% + 2.5rem); margin-inline: -1.25rem; }
-		.image-gallery--single[data-display-width] figure:not(.gallery-video-item) { width: 100%; padding: .375rem; }
-		.image-gallery[data-display-width] img { width: 100%; }
+		.image-gallery[data-display-width] {
+			width: calc(100% + 2 * var(--gallery-mobile-bleed, 1.25rem));
+			margin-inline: calc(-1 * var(--gallery-mobile-bleed, 1.25rem));
+		}
+		.image-gallery--single[data-display-width] figure:not(.gallery-video-item) { width: 100%; padding: 0; border: 0; border-radius: 0; }
+		.image-gallery[data-display-width] img { width: 100%; border-radius: 0; }
 	}
 
 	.gallery-video__cover {
