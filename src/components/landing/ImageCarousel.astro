@@ -12,12 +12,6 @@ const { items, label } = Astro.props;
 ---
 
 <landing-image-carousel role="group" aria-label={label}>
-	<div class="carousel-controls" hidden>
-		<button type="button" data-rotation aria-label="עצירת מעבר אוטומטי"><span aria-hidden="true">Ⅱ</span></button>
-		<button type="button" data-step="-1" aria-label="לקבוצת הלוגואים הקודמת"><span aria-hidden="true">→</span></button>
-		<span class="carousel-count" data-count aria-hidden="true" dir="ltr">1 / {items.length}</span>
-		<button type="button" data-step="1" aria-label="לקבוצת הלוגואים הבאה"><span aria-hidden="true">←</span></button>
-	</div>
 	<div class="carousel-slides">
 		{items.map(({ image, caption }) => (
 			<figure>
@@ -25,6 +19,10 @@ const { items, label } = Astro.props;
 				{caption && <figcaption>{caption}</figcaption>}
 			</figure>
 		))}
+		<button class="carousel-surface" type="button" aria-label="עצירת מעבר אוטומטי" aria-description="השתמשו בחיצי המקלדת כדי לעבור בין קבוצות הלוגואים." hidden></button>
+	</div>
+	<div class="carousel-dots" aria-hidden="true" hidden>
+		{items.map((_, i) => <span data-active={i === 0 || undefined}></span>)}
 	</div>
 	<span class="carousel-status" role="status" data-status></span>
 </landing-image-carousel>
@@ -32,57 +30,105 @@ const { items, label } = Astro.props;
 <script>
 	for (const carousel of document.querySelectorAll("landing-image-carousel")) {
 		const slides = [...carousel.querySelectorAll("figure")];
-		const controls = carousel.querySelector<HTMLElement>(".carousel-controls")!;
-		const rotation = controls.querySelector<HTMLButtonElement>("[data-rotation]")!;
-		const rotationIcon = rotation.firstElementChild!;
-		const count = controls.querySelector("[data-count]")!;
+		const track = carousel.querySelector<HTMLElement>(".carousel-slides")!;
+		const surface = track.querySelector<HTMLButtonElement>(".carousel-surface")!;
+		const pagination = carousel.querySelector<HTMLElement>(".carousel-dots")!;
+		const dots = [...pagination.children];
 		const status = carousel.querySelector("[data-status]")!;
 		const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+		const rtl = getComputedStyle(track).direction === "rtl";
 		let current = 0;
 		let playing = !reducedMotion.matches;
 		let hovered = false;
 		let visible = false;
 		let timer: number | undefined;
+		let gesture: { id: number; x: number; y: number } | undefined;
+		let suppressClick = false;
+		let transition: Animation[] = [];
 
-		function show(index: number, announce = false) {
-			slides[current].hidden = true;
-			current = (index + slides.length) % slides.length;
-			slides[current].hidden = false;
-			count.textContent = `${current + 1} / ${slides.length}`;
-			if (announce) status.textContent = `קבוצת לוגואים ${current + 1} מתוך ${slides.length}. ${slides[current].querySelector("img")?.alt ?? ""}`;
+		function advance(step: number, announce = false) {
+			const previous = slides[current];
+			dots[current].removeAttribute("data-active");
+			current = (current + step + slides.length) % slides.length;
+			const next = slides[current];
+			dots[current].setAttribute("data-active", "");
+
+			for (const animation of transition) animation.cancel();
+			transition = [];
+			const animate = !reducedMotion.matches;
+			for (const slide of slides) {
+				slide.hidden = slide !== next && (!animate || slide !== previous);
+				slide.inert = slide !== next;
+			}
+
+			if (animate) {
+				const offset = step * (rtl ? 100 : -100);
+				const options = { duration: 360, easing: "ease-in-out" };
+				const exit = previous.animate([{ transform: "translateX(0)" }, { transform: `translateX(${offset}%)` }], options);
+				const enter = next.animate([{ transform: `translateX(${-offset}%)` }, { transform: "translateX(0)" }], options);
+				transition = [exit, enter];
+				void exit.finished.then(() => { previous.hidden = true; }, () => {});
+			}
+			if (announce) status.textContent = `קבוצת לוגואים ${current + 1} מתוך ${slides.length}. ${next.querySelector("img")?.alt ?? ""}`;
+			schedule();
 		}
 
 		function schedule() {
 			window.clearTimeout(timer);
-			if (!playing || hovered || !visible || document.hidden) return;
-			timer = window.setTimeout(() => {
-				show(current + 1);
-				schedule();
-			}, 6000);
+			if (!playing || hovered || gesture || !visible || document.hidden || surface.matches(":focus-visible")) return;
+			timer = window.setTimeout(() => advance(1), 5000);
 		}
 
 		function setPlaying(value: boolean) {
 			playing = value;
-			rotation.setAttribute("aria-label", value ? "עצירת מעבר אוטומטי" : "הפעלת מעבר אוטומטי");
-			rotationIcon.textContent = value ? "Ⅱ" : "▶";
+			pagination.dataset.paused = String(!value);
+			surface.setAttribute("aria-label", value ? "עצירת מעבר אוטומטי" : "הפעלת מעבר אוטומטי");
 			schedule();
 		}
 
 		for (const slide of slides.slice(1)) slide.hidden = true;
-		controls.hidden = false;
+		track.dataset.ready = "";
+		pagination.hidden = false;
+		surface.hidden = false;
 		setPlaying(playing);
-		rotation.addEventListener("click", () => setPlaying(!playing));
-		for (const button of controls.querySelectorAll<HTMLButtonElement>("[data-step]")) {
-			button.addEventListener("click", () => {
-				setPlaying(false);
-				show(current + Number(button.dataset.step), true);
-			});
-		}
-		carousel.addEventListener("focusin", event => {
-			if (event.target !== rotation || rotation.matches(":focus-visible")) setPlaying(false);
+		surface.addEventListener("click", event => {
+			if (!suppressClick || event.detail === 0) setPlaying(!playing);
 		});
-		carousel.addEventListener("mouseenter", () => { hovered = true; schedule(); });
-		carousel.addEventListener("mouseleave", () => { hovered = false; schedule(); });
+		surface.addEventListener("keydown", event => {
+			if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+			event.preventDefault();
+			advance((event.key === "ArrowLeft") === rtl ? 1 : -1, true);
+		});
+		surface.addEventListener("pointerdown", event => {
+			if (!event.isPrimary || event.button !== 0) return;
+			gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+			suppressClick = false;
+			surface.setPointerCapture(event.pointerId);
+			schedule();
+		});
+		surface.addEventListener("pointerup", event => {
+			if (gesture?.id !== event.pointerId) return;
+			const dx = event.clientX - gesture.x;
+			const dy = event.clientY - gesture.y;
+			gesture = undefined;
+			suppressClick = Math.max(Math.abs(dx), Math.abs(dy)) > 10;
+			if (Math.abs(dx) >= 32 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+				advance((dx > 0) === rtl ? 1 : -1, true);
+			} else schedule();
+		});
+		surface.addEventListener("lostpointercapture", event => {
+			if (gesture?.id !== event.pointerId) return;
+			gesture = undefined;
+			schedule();
+		});
+		surface.addEventListener("focus", schedule);
+		surface.addEventListener("blur", schedule);
+		track.addEventListener("pointerenter", event => {
+			if (event.pointerType === "touch") return;
+			hovered = true;
+			schedule();
+		});
+		track.addEventListener("pointerleave", () => { hovered = false; schedule(); });
 		document.addEventListener("visibilitychange", schedule);
 		reducedMotion.addEventListener("change", event => { if (event.matches) setPlaying(false); });
 		new IntersectionObserver(([entry]) => {
@@ -95,15 +141,19 @@ const { items, label } = Astro.props;
 
 <style>
 	landing-image-carousel { display: flex; flex-direction: column; width: min(100%, 44rem); margin-inline: auto; gap: .75rem; }
-	.carousel-slides { display: grid; gap: .75rem; }
+	.carousel-slides { position: relative; display: grid; gap: .75rem; }
+	.carousel-slides[data-ready] { overflow: clip; border-radius: var(--radius-card); }
+	.carousel-slides[data-ready] figure { grid-area: 1 / 1; }
 	figure { margin: 0; padding: clamp(.375rem, 1.4vw, .875rem); border: 1px solid var(--color-border); border-radius: var(--radius-card); background: white; }
 	img { display: block; width: 100%; height: auto; object-fit: contain; }
 	figcaption { padding: .5rem; text-align: center; }
-	.carousel-controls { order: 1; display: flex; align-items: center; justify-content: center; gap: .5rem; }
-	.carousel-controls[hidden], figure[hidden] { display: none; }
-	button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--color-border); border-radius: 50%; background: white; color: var(--color-ink); font: inherit; cursor: pointer; }
-	button:is(:hover, :focus-visible) { border-color: var(--color-ink); background: var(--surface-butter); }
-	button:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
-	.carousel-count { min-width: 3rem; text-align: center; color: var(--color-ink); font-size: .875rem; font-variant-numeric: tabular-nums; }
+	.carousel-surface { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: grab; touch-action: pan-y pinch-zoom; }
+	.carousel-surface:active { cursor: grabbing; }
+	.carousel-surface:focus-visible { outline: 3px solid var(--color-ink); outline-offset: -4px; }
+	.carousel-dots { display: flex; justify-content: center; align-items: center; gap: .5rem; }
+	.carousel-dots span { inline-size: .375rem; block-size: .375rem; border-radius: 50%; background: var(--color-border); }
+	.carousel-dots span[data-active] { background: var(--color-ink); }
+	.carousel-dots[data-paused="true"] span[data-active] { border-radius: 0; background: linear-gradient(to right, var(--color-ink) 35%, transparent 35% 65%, var(--color-ink) 65%); }
+	.carousel-surface[hidden], .carousel-dots[hidden], figure[hidden] { display: none; }
 	.carousel-status { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

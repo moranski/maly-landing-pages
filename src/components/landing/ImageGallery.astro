@@ -6,14 +6,18 @@ import type { GalleryItem, Image } from "../../lib/landing/normalize";
 interface Props {
 	items: GalleryItem[];
 	preserveAspect?: boolean;
+	displayWidth?: "wide" | "mobile-wide";
 }
 
-const { items, preserveAspect = false } = Astro.props;
+const { items, preserveAspect = false, displayWidth } = Astro.props;
 // Keep the existing 416px fallback when CMS source dimensions are unknown.
 const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 832, 1120, 1344] : [224, 320, 416, 640, 832];
+const defaultSizes = "(min-width: 1504px) 651px, (min-width: 1024px) calc((100vw - 202px) / 2), (min-width: 512px) 416px, calc(100vw - 96px)";
+const sizes = displayWidth === "wide" ? "(min-width: 761px) 618px, calc(100vw - 56px)" :
+	displayWidth === "mobile-wide" ? `(max-width: 760px) calc(100vw - 56px), ${defaultSizes}` : defaultSizes;
 ---
 
-<div class:list={["image-gallery", items.length === 1 && "image-gallery--single", preserveAspect && "image-gallery--natural"]}>
+<div class:list={["image-gallery", items.length === 1 && "image-gallery--single", preserveAspect && "image-gallery--natural"]} data-display-width={displayWidth}>
 	{
 		items.map((item) => (
 			<figure class:list={[item.kind === "video" && "gallery-video-item"]}>
@@ -29,7 +33,7 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 						</video>
 					</div>
 				) : (
-					<img {...responsiveMediaImage(item.image.src, widths(item.image), "auto, (min-width: 1504px) 651px, (min-width: 1024px) calc((100vw - 202px) / 2), (min-width: 512px) 416px, calc(100vw - 96px)", !import.meta.env.DEV, item.image.width)} alt={item.image.alt} width={preserveAspect ? item.image.width ?? 1599 : 1599} height={preserveAspect ? item.image.height ?? 899 : 899} loading="lazy" decoding="async" />
+					<img {...responsiveMediaImage(item.image.src, widths(item.image), `auto, ${sizes}`, !import.meta.env.DEV, item.image.width)} alt={item.image.alt} width={preserveAspect ? item.image.width ?? 1599 : 1599} height={preserveAspect ? item.image.height ?? 899 : 899} loading="lazy" decoding="async" />
 				)}
 				{item.caption && <figcaption>{item.caption}</figcaption>}
 			</figure>
@@ -90,6 +94,14 @@ const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 83
 	}
 	.image-gallery--natural img { display: block; width: auto; max-width: 100%; aspect-ratio: auto; height: auto; object-fit: contain; margin-inline: auto; }
 	.image-gallery--single.image-gallery--natural figure:not(.gallery-video-item) { width: fit-content; max-width: 100%; justify-self: center; }
+	.image-gallery[data-display-width="wide"] { width: min(100%, 40rem); margin-inline: auto; }
+	.image-gallery--single[data-display-width="wide"] figure:not(.gallery-video-item) { width: 100%; }
+	.image-gallery[data-display-width="wide"] img { width: 100%; }
+	@media (max-width: 760px) {
+		.image-gallery[data-display-width] { width: calc(100% + 2.5rem); margin-inline: -1.25rem; }
+		.image-gallery--single[data-display-width] figure:not(.gallery-video-item) { width: 100%; padding: .375rem; }
+		.image-gallery[data-display-width] img { width: 100%; }
+	}
 
 	.gallery-video__cover {
 		padding: 0;

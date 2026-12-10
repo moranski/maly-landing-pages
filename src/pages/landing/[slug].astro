@@ -26,4 +26,8 @@ const pageData = {
 	layout: entry.data.layout,
 };
 ---
-<EmDashLandingPage page={pageData} contentId={entry.id} preview={isPreview} edit={entry.edit} readingCheckout={slug === "reading"} carouselSectionId={slug === "english-nobreaks" ? "organizations" : undefined} />
+<EmDashLandingPage
+	page={pageData} contentId={entry.id} preview={isPreview} edit={entry.edit} readingCheckout={slug === "reading"}
+	carouselSectionId={slug === "english-nobreaks" ? "organizations" : undefined}
+	imageGalleryWidths={slug === "english-nobreaks" ? { method: "wide", values: "mobile-wide" } : undefined}
+/>
