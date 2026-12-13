@@ -119,7 +119,7 @@ body.landing-page[data-design-variant="adult"] .final-cta h2 { color: #e3dd9e; }
 @media (max-width: 760px) {
  body.landing-page[data-design-variant="adult"] .site-header__cta { display: none; }
  body.landing-page[data-design-variant="adult"] .section {
-  --gallery-mobile-bleed: calc(var(--adult-page-inset) + var(--adult-section-inset) + 1px);
+  --gallery-mobile-bleed: var(--adult-section-inset);
  }
 }
 @media (min-width: 1024px) {

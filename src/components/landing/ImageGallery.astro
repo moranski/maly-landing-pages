@@ -13,8 +13,11 @@ const { items, preserveAspect = false, displayWidth } = Astro.props;
 // Keep the existing 416px fallback when CMS source dimensions are unknown.
 const widths = (image: Image) => image.width ? [224, 320, 416, 480, 560, 640, 832, 1120, 1344] : [224, 320, 416, 640, 832];
 const defaultSizes = "(min-width: 1504px) 651px, (min-width: 1024px) calc((100vw - 202px) / 2), (min-width: 512px) 416px, calc(100vw - 96px)";
-const sizes = displayWidth === "wide" ? "(min-width: 761px) 618px, 100vw" :
-	displayWidth === "mobile-wide" ? `(max-width: 760px) 100vw, ${defaultSizes}` : defaultSizes;
+const mobileWideSize = "calc(100vw - 2 * clamp(1rem, 4vw, 2.5rem) - 2px)";
+const sizes = displayWidth === "wide" ? `(min-width: 761px) 640px, ${mobileWideSize}` :
+	displayWidth === "mobile-wide" ? `(max-width: 760px) ${mobileWideSize}, ${defaultSizes}` : defaultSizes;
+// Automatic sizes can give lazy images a 150px placeholder height instead of their intrinsic ratio.
+const responsiveSizes = preserveAspect ? sizes : `auto, ${sizes}`;
 ---
 
 <div class:list={["image-gallery", items.length === 1 && "image-gallery--single", preserveAspect && "image-gallery--natural"]} data-display-width={displayWidth}>
@@ -33,7 +36,7 @@ const sizes = displayWidth === "wide" ? "(min-width: 761px) 618px, 100vw" :
 						</video>
 					</div>
 				) : (
-					<img {...responsiveMediaImage(item.image.src, widths(item.image), `auto, ${sizes}`, !import.meta.env.DEV, item.image.width)} alt={item.image.alt} width={preserveAspect ? item.image.width ?? 1599 : 1599} height={preserveAspect ? item.image.height ?? 899 : 899} loading="lazy" decoding="async" />
+					<img {...responsiveMediaImage(item.image.src, widths(item.image), responsiveSizes, !import.meta.env.DEV, item.image.width)} alt={item.image.alt} width={preserveAspect ? item.image.width ?? 1599 : 1599} height={preserveAspect ? item.image.height ?? 899 : 899} loading="lazy" decoding="async" />
 				)}
 				{item.caption && <figcaption>{item.caption}</figcaption>}
 			</figure>
@@ -88,12 +91,18 @@ const sizes = displayWidth === "wide" ? "(min-width: 761px) 618px, 100vw" :
 
 	.image-gallery img {
 		width: 100%;
-		aspect-ratio: 1599 / 899;
 		object-fit: cover;
 		border-radius: 10px;
 	}
-	.image-gallery--natural img { display: block; width: auto; max-width: 100%; aspect-ratio: auto; height: auto; object-fit: contain; margin-inline: auto; }
+	.image-gallery:not(.image-gallery--natural) img { aspect-ratio: 1599 / 899; }
+	.image-gallery--natural img { width: auto; object-fit: contain; margin-inline: auto; }
 	.image-gallery--single.image-gallery--natural figure:not(.gallery-video-item) { width: fit-content; max-width: 100%; justify-self: center; }
+	.image-gallery--single[data-display-width] figure:not(.gallery-video-item) {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		box-shadow: none;
+	}
 	.image-gallery[data-display-width="wide"] { width: min(100%, 40rem); margin-inline: auto; }
 	.image-gallery--single[data-display-width="wide"] figure:not(.gallery-video-item) { width: 100%; }
 	.image-gallery[data-display-width="wide"] img { width: 100%; }
@@ -102,7 +111,7 @@ const sizes = displayWidth === "wide" ? "(min-width: 761px) 618px, 100vw" :
 			width: calc(100% + 2 * var(--gallery-mobile-bleed, 1.25rem));
 			margin-inline: calc(-1 * var(--gallery-mobile-bleed, 1.25rem));
 		}
-		.image-gallery--single[data-display-width] figure:not(.gallery-video-item) { width: 100%; padding: 0; border: 0; border-radius: 0; }
+		.image-gallery--single[data-display-width] figure:not(.gallery-video-item) { width: 100%; }
 		.image-gallery[data-display-width] img { width: 100%; border-radius: 0; }
 	}
 
